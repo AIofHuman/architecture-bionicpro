@@ -11,6 +11,7 @@ services:
       - ./postgres-keycloak-data:/var/lib/postgresql/data
     ports:
       - "5433:5432"
+  
   keycloak:
     image: quay.io/keycloak/keycloak:21.1
     environment:
@@ -29,6 +30,35 @@ services:
       - "8080:8080"
     depends_on:
       - keycloak_db
+  
+  olap_db:
+    image: postgres:14
+    environment:
+      POSTGRES_DB: olap_db
+      POSTGRES_USER: olap_user
+      POSTGRES_PASSWORD: olap_password
+    volumes:
+      - ./postgres-olap-data:/var/lib/postgresql/data
+      - ./init-olap-db.sql:/docker-entrypoint-initdb.d/init-olap-db.sql
+    ports:
+      - "5434:5432"
+  
+  reports_api:
+    build:
+      context: ./reports_api
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_REALM: reports-realm
+      KEYCLOAK_CLIENT_ID: reports-api
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:-secret}
+      DATABASE_URL: postgresql://olap_user:olap_password@olap_db:5432/olap_db
+    depends_on:
+      - olap_db
+      - keycloak
+  
   frontend:
     build:
       context: ./frontend
@@ -40,3 +70,5 @@ services:
       REACT_APP_KEYCLOAK_URL: http://localhost:8080
       REACT_APP_KEYCLOAK_REALM: reports-realm
       REACT_APP_KEYCLOAK_CLIENT_ID: reports-frontend
+    depends_on:
+      - reports_api
