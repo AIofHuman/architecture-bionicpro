@@ -45,7 +45,7 @@ services:
   
   reports_api:
     build:
-      context: ./reports_api
+      context: ./reports-api
       dockerfile: Dockerfile
     ports:
       - "8000:8000"
